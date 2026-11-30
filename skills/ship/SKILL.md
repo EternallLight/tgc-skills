@@ -26,8 +26,8 @@ plus a report.**
    `gh repo view --json defaultBranchRef --jq .defaultBranchRef.name`, confirm the
    current branch is not it, verify `git status` is coherent, and ensure the intended
    work is in the diff.
-2. **Polish.** Run `tgc-skills:polish` on the diff (correctness + simplification +
-   over-engineering lenses; applies the safe findings). Skip only if the user says
+2. **Polish.** Run `tgc-skills:polish` on the diff (correctness + simplification lenses;
+   applies the safe findings and the bug fixes a failing test proves). Skip only if the user says
    "no polish".
 3. **Explain.** Run `tgc-skills:explain-pr` and show the user its summary. If it marks
    any change `Why: ???`, stop and ask the user what to do before going on.
