@@ -56,6 +56,14 @@ you change, identify the root cause, and apply the smallest complete fix. Skip a
 findings or changes that need a product or architecture decision, recording one clear
 reason for each.
 
+Fix the class, not the site, on the first pass. Before committing a fix, search for the
+same defect in its siblings: other call sites of the changed symbol, the other operations
+in the same family (create/update, single/bulk, each platform or locale), and every other
+consumer of the same value, including tests, generated docs, and text that describes the
+behavior. Fix each sibling the PR's diff touches or newly reaches in the same commit, and
+name the ones outside the PR in the report instead of fixing them. A fix that covers one
+site comes back as a "still …" finding and costs another review round.
+
 **Nit rule**: a nit, minor issue, or suggestion is fixed only when the fix is at most 10
 changed lines and inside files the PR already touches. Otherwise draft a one-line reply
 ("out of scope for this PR" or "disagree: <reason>"), check it against the code, and list
