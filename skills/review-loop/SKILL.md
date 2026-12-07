@@ -11,8 +11,9 @@ direct `/tgc-skills:review-loop` invocation) or `tgc-skills:ship`/`tgc-skills:ch
 invokes it. It commits fixes and pushes once, so stop without that authorization.
 
 Review with `tgc-skills:review`, fix with `tgc-skills:review-fix`, and repeat until a
-review approves or a stop condition is reached. Fixes are committed locally and pushed
-once at the end. Never merge, never force-push.
+review approves or a stop condition is reached. Critical and important findings drive the
+loop; nits never start, extend, or block it. Fixes are committed locally and pushed once
+at the end. Never merge, never force-push.
 
 ## Keep the loop out of the main context
 
@@ -63,7 +64,8 @@ in the foreground; a background job's result never wakes this subagent.
    ```
 
    Keep `$LOOP_DIR/history.md` with one section per review: verdict, mode, partial,
-   fingerprints, what was fixed, and dismissals with reasons.
+   fingerprints by tier, what was fixed, nits offered, fixed, and declined, and
+   dismissals with reasons. Create `$LOOP_DIR/nits-seen.txt` empty.
 
 ### Loop — at most 3 fix rounds
 
@@ -71,13 +73,26 @@ The final confirming review does not count as a fix round.
 
 **Review k**: invoke `tgc-skills:review local out=$LOOP_DIR/review-<k> [PR]`. The first
 review is full. Every later review adds `delta <previous target_sha> <previous findings>`.
-Record `verdict`, `findings`, `target_sha`, `target_tree`, `mode`, `coverage`, and
-`partial` in `history.md`.
+Record `verdict`, the count per tier, `findings`, `target_sha`, `target_tree`, `mode`,
+`coverage`, and `partial` in `history.md`.
+
+**Nits get one chance.** After every review that returns findings, build the fix input
+from them: every critical and important finding, plus only the nits no earlier review
+reported. Then mark those nits as seen:
+
+```bash
+jq --rawfile seen "$LOOP_DIR/nits-seen.txt" '($seen | split("\n")) as $s | [.[] | select(.severity != "nit" or (.fingerprint as $f | $s | index($f) | not))]' "$LOOP_DIR/review-<k>/findings.json" > "$LOOP_DIR/fix-<k>.json"
+jq -r '.[] | select(.severity == "nit") | .fingerprint' "$LOOP_DIR/fix-<k>.json" >> "$LOOP_DIR/nits-seen.txt"
+```
+
+A nit offered to a fix round and left unfixed is declined for the rest of the loop.
 
 - `INCOMPLETE` → retry the same review once into a new `out=` directory. A second
   `INCOMPLETE` → exit `blocked`.
-- `REQUEST_CHANGES` → fix round, or exit `max-iterations` if 3 fix rounds are spent.
-- `APPROVE` from a full review → exit `clean`.
+- `REQUEST_CHANGES` (a critical or important finding) → fix round, or exit
+  `max-iterations` if 3 fix rounds are spent.
+- `APPROVE` from a full review → exit `clean`, even with nits. Never run a fix round for
+  nits alone, because that change would go out unreviewed; the closing report lists them.
 - `APPROVE` from a delta review → exit `clean` only when all of these hold:
   - the last full review was not `partial`;
   - every file in `git diff --name-only <last full target_sha>..HEAD` is in that full
@@ -86,20 +101,28 @@ Record `verdict`, `findings`, `target_sha`, `target_tree`, `mode`, `coverage`, a
     session, or permission code.
 
   Otherwise run one confirming full review at the same `HEAD` (no `delta`). Its
-  `APPROVE` → `clean`. Its findings → a fix round, or `max-iterations` after round 3.
+  `APPROVE` → `clean`. Its critical or important findings → a fix round, or
+  `max-iterations` after round 3.
 
 **Fix round r**: read `${CLAUDE_PLUGIN_ROOT}/skills/review-fix/SKILL.md` and follow it in
-loop-driven mode with the latest `findings.json`. It is user-invocation-only, so the
+loop-driven mode with the latest `fix-<k>.json`. It is user-invocation-only, so the
 Skill tool cannot load it, and a read file keeps its placeholders: replace each `CLAUDE_PLUGIN_ROOT` placeholder in it, and in every plugin file it points to, with `${CLAUDE_PLUGIN_ROOT}`. It fixes, runs lint, typecheck, and the tests covering each
 changed contract, and commits locally without pushing. Then go to the next review.
+
+- **Nits ride along**: fix critical and important findings first. Nits in the file are
+  optional: fix one only under review-fix's nit rule and only when you are sure it is
+  safe, and skip it otherwise with one reason. Because the round's commit is reviewed
+  next, nit fixes made here are reviewed too. Record each nit as fixed or declined in
+  `history.md`.
 
 - **Fix the class**: when a finding belongs to a defect family an earlier round already
   fixed (same value, invariant, or sibling call site), tell the fix pass to enumerate
   every writer and consumer of that value across the repo and fix the whole class in one
   commit. Record the enumeration in `history.md`.
-- **Non-converging**: the same fingerprint still unresolved after two consecutive fix
-  rounds, or a round that commits nothing → exit `non-converging` with the findings and
-  the fix pass's reasons.
+- **Non-converging**: the same critical or important fingerprint still unresolved after
+  two consecutive fix rounds, or a round that fixes no critical or important finding →
+  exit `non-converging` with the findings and the fix pass's reasons. Nits never count
+  toward either test.
 
 ## Exit
 
@@ -153,8 +176,10 @@ force-push.
 ### 4. Closing report
 
 If a PR exists, post one comment (`gh pr comment <number> --body-file <file>`) with the
-outcome, fix rounds, fixed findings, dismissals with reasons, local gate evidence,
-unresolved items, the final reviewed tree, and the pushed SHA. Quote
+outcome, fix rounds, fixed findings by tier, dismissals with reasons, local gate
+evidence, unresolved items, optional nits left for a human (declined ones with their
+reason, and the final review's nits that never reached a fix round), the final reviewed
+tree, and the pushed SHA. Quote
 `gh pr checks <number>` as it stands; checks still pending on the new push are reported
 as pending, never as passed. Never post per-round comments.
 
