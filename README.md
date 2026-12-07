@@ -29,8 +29,8 @@ plan-review ─► orchestrate-plan ─┼─► checkpoint ──► ship ─�
 | **herdr-orchestrate** | The same for herdr: panes, tabs, workspaces, worktrees, agent status waits, and answering prompts. |
 | **ship** | The pre-merge pipeline: polish the diff, explain it, run the repo's reproducible local gate, commit, push, open a plain-language PR, then run the review loop (or wait for a named reviewer). Never merges. |
 | **explain-pr** | Account for every change on the branch before shipping, and flag anything it cannot justify. |
-| **review** | Independent review of a PR or branch by parallel Claude reviewers (plus Codex when installed). Reports critical issues only, can review just the changes since the last review, and posts only when asked. |
-| **review-loop** | Review → fix → re-review until clean, at most three fix rounds. Re-reviews only what changed, stops when the same finding keeps coming back, commits locally each round, and pushes once. |
+| **review** | Independent review of a PR or branch by parallel Claude reviewers (plus Codex when installed). Reports critical and important issues, plus at most five optional nits on changed lines; can review just the changes since the last review, and posts only when asked. |
+| **review-loop** | Review → fix → re-review until clean, at most three fix rounds. Critical and important findings drive it; nits ride along in fix rounds but never extend the loop. Re-reviews only what changed, stops when the same finding keeps coming back, commits locally each round, and pushes once. |
 | **review-fix** | One pass of the fix cycle: gather every page of PR findings, fix them (small nits only), commit, gate the branch, check the merge for conflicts, push. |
 | **polish** | Two parallel review lenses (correctness, and simplification with over-engineering) over the diff or a commit range. Auto-applies safe, behavior-preserving findings, and applies a bug fix only when a new test fails before it and passes after. |
 | **checkpoint** | Mid-flow quick save: cheap verify, one commit, push, keep going. |

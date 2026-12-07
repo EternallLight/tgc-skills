@@ -1,7 +1,7 @@
 {
   "name": "tgc-skills",
   "description": "A shipping pipeline for Claude Code: orchestrate a locked plan or a list of fixes with fresh-context agents or Orca/herdr/cmux worker panes, polish and explain the diff, ship it to a plain-language PR, run an incremental agent review-fix loop until clean, and clean up after merge.",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "author": {
     "name": "Andrey Gruniov",
     "url": "https://github.com/EternallLight"
